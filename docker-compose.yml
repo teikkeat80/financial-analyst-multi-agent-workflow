@@ -1,0 +1,68 @@
+name: financial_analyst_agent
+
+services:
+  pgvector-db:
+    image: pgvector/pgvector:pg17-trixie
+    container_name: pgvector
+    restart: always
+    environment:
+      - POSTGRES_USER=user
+      - POSTGRES_PASSWORD=password
+      - POSTGRES_DB=postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db_config/pgvector:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  secfilings_mcp_server:
+    build: 
+      context: ./mcp_servers/SECFilings
+    container_name: secfilings-mcp
+    restart: always
+    env_file:
+      - .env
+    environment:
+      - DB_URL=postgresql://user:password@pgvector-db:5432/postgres
+    ports:
+      - "8050:8050"
+    depends_on:
+      pgvector-db:
+        condition: service_healthy
+
+  websearch_mcp_server:
+    build:
+      context: ./mcp_servers/WebSearch
+    container_name: websearch-mcp
+    restart: always
+    env_file:
+      - .env
+    ports:
+      - "8051:8051"
+
+  codeexecution_mcp_server:
+    build:
+      context: ./mcp_servers/CodeExecution
+    container_name: codeexecution-mcp
+    restart: always
+    security_opt:
+      - no-new-privileges:true
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    env_file:
+      - .env
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+    ports:
+      - "8052:8052"
+
+volumes:
+  pgdata:

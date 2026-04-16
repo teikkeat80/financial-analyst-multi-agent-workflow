@@ -1,0 +1,2 @@
+['remote "myremote"']
+    url = /tmp/dvcstore
